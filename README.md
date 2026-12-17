@@ -43,7 +43,8 @@ The following attributes are available for the `viam:mlmodel:onnx-cpu` ML model 
 | ------- | ------ | ------------ | ----------- |
 | `model_path` | string | **Required** | The full path to the ONNX file. |
 | `label_path` | string | Optional | The full path to the names of the category labels. |
-| `num_threads` | int | Optional | The number of threads. Must be 1. |
+| `num_threads` | int | Optional | Not used. The service ignores it, whatever its value. |
+| `intra_op_num_threads` | int | Optional | The most threads one inference may run on. Default `0`: the ONNX runtime chooses, and it uses every core. Set it on a machine that must keep CPU free for other work; an inference then takes longer. |
 | `package_reference` | string | Optional | The package of the model to deploy if the model was deployed through the registry. For example: "viam-soleng/face-detector-onnx". |
 
 

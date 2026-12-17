@@ -43,9 +43,11 @@ func init() {
 }
 
 // Config only needs the path to the .onnx file as well as an optional path to the file of labels.
+// IntraOpNumThreads caps the threads one inference runs on; 0 leaves it to the runtime, which uses every core.
 type Config struct {
-	ModelPath string `json:"model_path"`
-	LabelPath string `json:"label_path"`
+	ModelPath         string `json:"model_path"`
+	LabelPath         string `json:"label_path"`
+	IntraOpNumThreads int    `json:"intra_op_num_threads"`
 }
 
 // Validate makes sure that the required model path is not empty
@@ -57,6 +59,9 @@ func (cfg *Config) Validate(validatePath string) ([]string, []string, error) {
 	if ext != ".onnx" {
 		base := path.Base(cfg.ModelPath)
 		return nil, nil, errors.Errorf("model_path filename must end in .onnx. The filename is %s", base)
+	}
+	if cfg.IntraOpNumThreads < 0 {
+		return nil, nil, errors.Errorf("intra_op_num_threads must be 0 or more, got %d", cfg.IntraOpNumThreads)
 	}
 	return nil, nil, nil
 }
@@ -137,6 +142,11 @@ func initModel(name resource.Name, cfg *Config, logger logging.Logger) (*onnxCPU
 	options, err := ort.NewSessionOptions()
 	if err != nil {
 		return nil, err
+	}
+	if cfg.IntraOpNumThreads > 0 {
+		if err := options.SetIntraOpNumThreads(cfg.IntraOpNumThreads); err != nil {
+			return nil, err
+		}
 	}
 	session, err := ort.NewDynamicAdvancedSession(cfg.ModelPath,
 		inputNames, outputNames, options,

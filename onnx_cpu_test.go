@@ -17,7 +17,7 @@ import (
 func TestImageClassification(t *testing.T) {
 	logger := logging.NewTestLogger(t)
 	name := resource.NewName(mlmodel.API, "test_model")
-	cfg := &Config{"./test_files/age_googlenet.onnx", ""}
+	cfg := &Config{ModelPath: "./test_files/age_googlenet.onnx"}
 	theModel, err := initModel(name, cfg, logger)
 	test.That(t, err, test.ShouldBeNil)
 
@@ -65,7 +65,7 @@ func TestImageClassification(t *testing.T) {
 func TestImageDetection(t *testing.T) {
 	logger := logging.NewTestLogger(t)
 	name := resource.NewName(mlmodel.API, "test_model")
-	cfg := &Config{"./test_files/ir_mobilenet.onnx", "/path/to/labels.txt"}
+	cfg := &Config{ModelPath: "./test_files/ir_mobilenet.onnx", LabelPath: "/path/to/labels.txt"}
 	theModel, err := initModel(name, cfg, logger)
 	test.That(t, err, test.ShouldBeNil)
 
@@ -113,20 +113,54 @@ func TestImageDetection(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	// correct
-	cfg := &Config{"./test_files/ir_mobilenet.onnx", "/path/to/labels.txt"}
+	cfg := &Config{ModelPath: "./test_files/ir_mobilenet.onnx", LabelPath: "/path/to/labels.txt"}
 	deps, softDeps, err := cfg.Validate("")
 	test.That(t, err, test.ShouldBeNil)
 	test.That(t, deps, test.ShouldBeNil)
 	test.That(t, softDeps, test.ShouldBeNil)
 	// empty
-	cfg = &Config{"", "/path/to/labels.txt"}
+	cfg = &Config{LabelPath: "/path/to/labels.txt"}
 	_, _, err = cfg.Validate("")
 	test.That(t, err, test.ShouldNotBeNil)
 	test.That(t, err.Error(), test.ShouldContainSubstring, "model_path")
 	// incorrect
-	cfg = &Config{"/path/to/other_model.tflite", "/path/to/labels.txt"}
+	cfg = &Config{ModelPath: "/path/to/other_model.tflite", LabelPath: "/path/to/labels.txt"}
 	_, _, err = cfg.Validate("")
 	test.That(t, err, test.ShouldNotBeNil)
 	test.That(t, err.Error(), test.ShouldContainSubstring, "must end in .onnx")
+	// a thread limit below zero
+	cfg = &Config{ModelPath: "./test_files/ir_mobilenet.onnx", IntraOpNumThreads: -1}
+	_, _, err = cfg.Validate("")
+	test.That(t, err, test.ShouldNotBeNil)
+	test.That(t, err.Error(), test.ShouldContainSubstring, "intra_op_num_threads")
+}
 
+func TestIntraOpNumThreads(t *testing.T) {
+	logger := logging.NewTestLogger(t)
+	name := resource.NewName(mlmodel.API, "test_model")
+	img, err := rimage.NewImageFromFile("./test_files/person.jpeg")
+	test.That(t, err, test.ShouldBeNil)
+	resized := resize.Resize(300, 300, img, resize.Bilinear)
+
+	// the same picture scores the same whether the runtime picks the thread count or is held to one
+	scores := []float32{}
+	for _, threads := range []int{0, 1} {
+		cfg := &Config{ModelPath: "./test_files/ir_mobilenet.onnx", IntraOpNumThreads: threads}
+		theModel, err := initModel(name, cfg, logger)
+		test.That(t, err, test.ShouldBeNil)
+		inMap := ml.Tensors{}
+		inMap["input_tensor"] = tensor.New(
+			tensor.WithShape(1, resized.Bounds().Dy(), resized.Bounds().Dx(), 3),
+			tensor.WithBacking(rimage.ImageToUInt8Buffer(resized, false)),
+		)
+		outMap, err := theModel.Infer(context.Background(), inMap)
+		test.That(t, err, test.ShouldBeNil)
+		detScore, err := outMap["detection_scores"].At(0, 0)
+		test.That(t, err, test.ShouldBeNil)
+		score, ok := detScore.(float32)
+		test.That(t, ok, test.ShouldBeTrue)
+		scores = append(scores, score)
+		test.That(t, theModel.Close(context.Background()), test.ShouldBeNil)
+	}
+	test.That(t, scores[1], test.ShouldAlmostEqual, scores[0], 0.001)
 }
