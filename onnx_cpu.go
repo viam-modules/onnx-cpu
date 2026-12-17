@@ -44,10 +44,12 @@ func init() {
 
 // Config only needs the path to the .onnx file as well as an optional path to the file of labels.
 // IntraOpNumThreads caps the threads one inference runs on; 0 leaves it to the runtime, which uses every core.
+// NumThreads is deprecated: it is read only to warn that it has no effect.
 type Config struct {
 	ModelPath         string `json:"model_path"`
 	LabelPath         string `json:"label_path"`
 	IntraOpNumThreads int    `json:"intra_op_num_threads"`
+	NumThreads        *int   `json:"num_threads,omitempty"`
 }
 
 // Validate makes sure that the required model path is not empty
@@ -142,6 +144,9 @@ func initModel(name resource.Name, cfg *Config, logger logging.Logger) (*onnxCPU
 	options, err := ort.NewSessionOptions()
 	if err != nil {
 		return nil, err
+	}
+	if cfg.NumThreads != nil {
+		logger.Warn("num_threads is deprecated and has no effect; use intra_op_num_threads to cap the threads of an inference")
 	}
 	if cfg.IntraOpNumThreads > 0 {
 		if err := options.SetIntraOpNumThreads(cfg.IntraOpNumThreads); err != nil {

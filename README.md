@@ -27,7 +27,7 @@ If you prefer to configure your service using JSON, use the following attributes
 {
   "model_path": "/path/to/onnx_file/detector_googlenet.onnx",
   "label_path": "/path/to/labels.txt",
-  "num_threads": 1,
+  "intra_op_num_threads": 4,
   "package_reference": "viam-soleng/face-detector-onnx"
 }
 ```
@@ -43,7 +43,7 @@ The following attributes are available for the `viam:mlmodel:onnx-cpu` ML model 
 | ------- | ------ | ------------ | ----------- |
 | `model_path` | string | **Required** | The full path to the ONNX file. |
 | `label_path` | string | Optional | The full path to the names of the category labels. |
-| `num_threads` | int | Optional | Not used. The service ignores it, whatever its value. |
+| `num_threads` | int | Deprecated | Deprecated. It never had an effect and is ignored; the service logs a warning when it is set. Use `intra_op_num_threads`. |
 | `intra_op_num_threads` | int | Optional | The most threads one inference may run on. Default `0`: the ONNX runtime chooses, and it uses every core. Set it on a machine that must keep CPU free for other work; an inference then takes longer. |
 | `package_reference` | string | Optional | The package of the model to deploy if the model was deployed through the registry. For example: "viam-soleng/face-detector-onnx". |
 

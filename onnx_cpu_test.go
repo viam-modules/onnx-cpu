@@ -142,10 +142,12 @@ func TestIntraOpNumThreads(t *testing.T) {
 	test.That(t, err, test.ShouldBeNil)
 	resized := resize.Resize(300, 300, img, resize.Bilinear)
 
-	// the same picture scores the same whether the runtime picks the thread count or is held to one
+	// the same picture scores the same whether the runtime picks the thread count or is held to one,
+	// and the deprecated num_threads changes nothing
+	deprecated := 1
 	scores := []float32{}
 	for _, threads := range []int{0, 1} {
-		cfg := &Config{ModelPath: "./test_files/ir_mobilenet.onnx", IntraOpNumThreads: threads}
+		cfg := &Config{ModelPath: "./test_files/ir_mobilenet.onnx", IntraOpNumThreads: threads, NumThreads: &deprecated}
 		theModel, err := initModel(name, cfg, logger)
 		test.That(t, err, test.ShouldBeNil)
 		inMap := ml.Tensors{}
